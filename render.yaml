@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: randomchat-krjp
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 server.py
+    envVars:
+      - key: PHOTO_RETENTION_HOURS
+        value: "72"
+      - key: ADMIN_PASSWORD
+        generateValue: true

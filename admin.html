@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>RandomChat 관리자 — 사진 검토 &amp; 차단 관리</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --subtle: #f2f4f7;
+      --text: #191f28;
+      --secondary: #4e5968;
+      --muted: #8b95a1;
+      --accent: #3182f6;
+      --accent-soft: #eef5ff;
+      --danger: #f04452;
+      --danger-soft: #fff0f1;
+      --border: #e5e9f0;
+      --font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* 로그인 화면 */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 26px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    }
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .login-card p {
+      margin: 0 0 20px;
+      font-size: 13.5px;
+      color: var(--secondary);
+      line-height: 1.5;
+    }
+    .input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .input:focus { border-color: var(--accent); }
+    .btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--subtle); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.primary:hover { background: #1b64da; }
+    .btn.danger {
+      background: var(--danger-soft);
+      border-color: rgba(240, 68, 82, 0.25);
+      color: var(--danger);
+    }
+    .btn.danger:hover {
+      background: var(--danger);
+      color: #ffffff;
+    }
+    .btn.full { width: 100%; height: 44px; }
+    .btn.sm { height: 32px; padding: 0 10px; font-size: 12px; border-radius: 9px; }
+    .error-msg {
+      color: var(--danger);
+      font-size: 13px;
+      margin: -4px 0 12px;
+    }
+
+    /* 대시보드 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 22px 20px 60px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .stat-val {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--subtle);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--secondary);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--secondary);
+    }
+
+    /* 사진 그리드 */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .photo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .photo-card.reported {
+      border-color: rgba(240, 68, 82, 0.45);
+      box-shadow: 0 4px 16px rgba(240, 68, 82, 0.08);
+    }
+    .photo-thumb-box {
+      position: relative;
+      height: 200px;
+      background: #edf0f5;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .photo-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: filter 0.2s ease;
+    }
+    .photo-thumb-box.blurred img {
+      filter: blur(22px) brightness(0.9);
+      transform: scale(1.08);
+    }
+    .blur-tag {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .blur-tag span {
+      background: rgba(15, 23, 42, 0.65);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .reported-ribbon {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: var(--danger);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      z-index: 2;
+    }
+    .photo-meta {
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: var(--secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .photo-meta code {
+      background: var(--subtle);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .photo-caption {
+      color: var(--text);
+      font-weight: 500;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .photo-actions {
+      padding: 0 14px 12px;
+      display: flex;
+      gap: 6px;
+    }
+    .photo-actions .btn { flex: 1; }
+
+    /* 테이블 리스트 */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #fafbfc;
+      color: var(--secondary);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    tr:last-child td { border-bottom: none; }
+    .empty {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .badge-ban {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(25, 31, 40, 0.92);
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <!-- 로그인 뷰 -->
+  <div class="login-wrap" id="loginView">
+    <form class="login-card" id="loginForm">
+      <h1>RandomChat 관리자 로그인</h1>
+      <p>전송된 사진 검토 및 악성 사용자 차단 관리는 관리자 비밀번호 인증 후 이용할 수 있습니다.</p>
+      <input
+        type="password"
+        class="input"
+        id="passwordInput"
+        placeholder="관리자 비밀번호 입력"
+        autocomplete="current-password"
+        required
+      />
+      <div class="error-msg hidden" id="loginError"></div>
+      <button type="submit" class="btn primary full">로그인</button>
+    </form>
+  </div>
+
+  <!-- 대시보드 뷰 -->
+  <div class="hidden" id="dashboardView">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h2>RandomChat 모더레이션</h2>
+        <span class="pill" id="retentionPill">보관 기간 72시간</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn sm" id="refreshBtn">새로고침</button>
+        <button type="button" class="btn sm" id="logoutBtn">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">현재 접속자</div>
+          <div class="stat-val" id="statOnline">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">보관 중인 사진</div>
+          <div class="stat-val" id="statPhotos">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">신고 접수 건수</div>
+          <div class="stat-val" id="statReports">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">현재 차단된 IP</div>
+          <div class="stat-val" id="statBans">0</div>
+        </div>
+      </section>
+
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="photos">보관된 사진</button>
+          <button type="button" class="tab-btn" data-tab="reports">신고 내역</button>
+          <button type="button" class="tab-btn" data-tab="bans">차단 목록</button>
+        </div>
+        <label class="filter-row" id="photoFilterWrap">
+          <input type="checkbox" id="reportedOnlyCheckbox" />
+          <span>신고된 방 사진만 보기</span>
+        </label>
+      </div>
+
+      <!-- 사진 탭 -->
+      <section id="tabPhotos">
+        <div class="photo-grid" id="photoGrid"></div>
+      </section>
+
+      <!-- 신고 탭 -->
+      <section id="tabReports" class="hidden">
+        <div class="panel" id="reportsPanel"></div>
+      </section>
+
+      <!-- 차단 탭 -->
+      <section id="tabBans" class="hidden">
+        <div class="panel" id="bansPanel"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const state = {
+        data: null,
+        activeTab: "photos",
+        reportedOnly: false,
+      };
+
+      const el = {
+        loginView: document.getElementById("loginView"),
+        loginForm: document.getElementById("loginForm"),
+        passwordInput: document.getElementById("passwordInput"),
+        loginError: document.getElementById("loginError"),
+        dashboardView: document.getElementById("dashboardView"),
+        retentionPill: document.getElementById("retentionPill"),
+        refreshBtn: document.getElementById("refreshBtn"),
+        logoutBtn: document.getElementById("logoutBtn"),
+        statOnline: document.getElementById("statOnline"),
+        statPhotos: document.getElementById("statPhotos"),
+        statReports: document.getElementById("statReports"),
+        statBans: document.getElementById("statBans"),
+        photoFilterWrap: document.getElementById("photoFilterWrap"),
+        reportedOnlyCheckbox: document.getElementById("reportedOnlyCheckbox"),
+        tabPhotos: document.getElementById("tabPhotos"),
+        tabReports: document.getElementById("tabReports"),
+        tabBans: document.getElementById("tabBans"),
+        photoGrid: document.getElementById("photoGrid"),
+        reportsPanel: document.getElementById("reportsPanel"),
+        bansPanel: document.getElementById("bansPanel"),
+      };
+
+      function showToast(msg) {
+        const div = document.createElement("div");
+        div.className = "toast";
+        div.textContent = msg;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 2400);
+      }
+
+      function fmtTime(sec) {
+        if (!sec) return "-";
+        const d = new Date(sec * 1000);
+        return d.toLocaleString("ko-KR");
+      }
+
+      async function api(path, options = {}) {
+        const res = await fetch(path, {
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          ...options,
+        });
+        if (res.status === 401) {
+          showLogin();
+          return null;
+        }
+        return res.json();
+      }
+
+      function showLogin() {
+        el.dashboardView.classList.add("hidden");
+        el.loginView.classList.remove("hidden");
+        el.passwordInput.focus();
+      }
+
+      function showDashboard() {
+        el.loginView.classList.add("hidden");
+        el.dashboardView.classList.remove("hidden");
+      }
+
+      async function loadOverview() {
+        const data = await api("/admin/api/overview");
+        if (!data) return;
+        state.data = data;
+        showDashboard();
+        renderAll();
+      }
+
+      function renderAll() {
+        const d = state.data;
+        if (!d) return;
+        el.retentionPill.textContent = `자동 보관 ${d.retentionHours}시간`;
+        el.statOnline.textContent = d.online;
+        el.statPhotos.textContent = d.photos.length;
+        el.statReports.textContent = d.reports.length;
+        el.statBans.textContent = d.bans.length;
+
+        renderPhotos();
+        renderReports();
+        renderBans();
+      }
+
+      function renderPhotos() {
+        const photos = (state.data.photos || []).filter((p) =>
+          state.reportedOnly ? p.reported : true
+        );
+        el.photoGrid.innerHTML = "";
+        if (!photos.length) {
+          el.photoGrid.innerHTML = '<div class="empty">보관된 사진이 없습니다.</div>';
+          return;
+        }
+
+        photos.forEach((p) => {
+          const card = document.createElement("article");
+          card.className = `photo-card${p.reported ? " reported" : ""}`;
+
+          const thumbBox = document.createElement("div");
+          thumbBox.className = "photo-thumb-box blurred";
+
+          if (p.reported) {
+            const rib = document.createElement("span");
+            rib.className = "reported-ribbon";
+            rib.textContent = "신고됨";
+            thumbBox.appendChild(rib);
+          }
+
+          const img = document.createElement("img");
+          img.src = `/admin/media/${encodeURIComponent(p.id)}`;
+          img.alt = "uploaded photo";
+          img.loading = "lazy";
+          thumbBox.appendChild(img);
+
+          const blurTag = document.createElement("div");
+          blurTag.className = "blur-tag";
+          const span = document.createElement("span");
+          span.textContent = "클릭해서 확인";
+          blurTag.appendChild(span);
+          thumbBox.appendChild(blurTag);
+
+          thumbBox.addEventListener("click", () => {
+            if (thumbBox.classList.contains("blurred")) {
+              thumbBox.classList.remove("blurred");
+              blurTag.remove();
+            } else {
+              window.open(img.src, "_blank");
+            }
+          });
+
+          const meta = document.createElement("div");
+          meta.className = "photo-meta";
+          meta.innerHTML = `
+            <div><strong>${escapeHtml(p.senderNick || "익명")}</strong> · <code>${escapeHtml(p.senderIpHash)}</code> ${p.isBanned ? '<span class="badge-ban">차단됨</span>' : ""}</div>
+            <div>방: <code>${escapeHtml(p.roomId || "-")}</code> · ${escapeHtml(fmtTime(p.ts))}</div>
+          `;
+          if (p.caption) {
+            const cap = document.createElement("div");
+            cap.className = "photo-caption";
+            cap.textContent = p.caption;
+            meta.appendChild(cap);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "photo-actions";
+
+          const banBtn = document.createElement("button");
+          banBtn.type = "button";
+          if (p.isBanned) {
+            banBtn.className = "btn sm";
+            banBtn.textContent = "차단 해제";
+            banBtn.addEventListener("click", async () => {
+              await api("/admin/api/unban", {
+                method: "POST",
+                body: JSON.stringify({ ipHash: p.senderIpHash }),
+              });
+              showToast("차단이 해제되었습니다.");
+              loadOverview();
+            });
+          } else {
+            banBtn.className = "btn sm danger";
+            banBtn.textContent = "IP 영구 차단";
+            banBtn.addEventListener("click", async () => {
+              await api("/admin/api/ban", {
+                method: "POST",
+                body: JSON.stringify({
+                  ipHash: p.senderIpHash,
+                  durationSec: 0,
+                  reason: "부적절한 사진 전송 (관리자 차단)",
+                }),
+              });
+              showToast("해당 IP를 영구 차단했습니다.");
+              loadOverview();
+            });
+          }
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn sm";
+          delBtn.textContent = "사진 삭제";
+          delBtn.addEventListener("click", async () => {
+            await api("/admin/api/delete-photo", {
+              method: "POST",
+              body: JSON.stringify({ photoId: p.id }),
+            });
+            showToast("사진을 삭제했습니다.");
+            loadOverview();
+          });
+
+          actions.appendChild(banBtn);
+          actions.appendChild(delBtn);
+
+          card.appendChild(thumbBox);
+          card.appendChild(meta);
+          card.appendChild(actions);
+          el.photoGrid.appendChild(card);
+        });
+      }
+
+      function renderReports() {
+        const reports = state.data.reports || [];
+        if (!reports.length) {
+          el.reportsPanel.innerHTML = '<div class="empty">접수된 신고 내역이 없습니다.</div>';
+          return;
+        }
+        const reasonMap = {
+          abuse: "욕설/비방",
+          nsfw: "부적절한 사진/음란",
+          spam: "스팸/홍보",
+          other: "기타",
+        };
+        const table = document.createElement("table");
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th>시각</th>
+              <th>사유</th>
+              <th>상세</th>
+              <th>대상 IP 해시</th>
+              <th>방 ID</th>
+              <th>조치</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        `;
+        const tbody = table.querySelector("tbody");
+        reports.forEach((r) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(fmtTime(r.ts))}</td>
+            <td>${escapeHtml(reasonMap[r.reason] || r.reason)}</td>
+            <td>${escapeHtml(r.detail || "-")}</td>
+            <td><code>${escapeHtml(r.target || "-")}</code></td>
+            <td><code>${escapeHtml(r.roomId || "-")}</code></td>
+            <td></td>
+          `;
+          const actionTd = tr.lastElementChild;
+          if (r.target && r.target !== "unknown") {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn sm danger";
+            btn.textContent = "IP 영구 차단";
+            btn.addEventListener("click", async () => {
+              await api("/admin/api/ban", {
+                method: "POST",
+                body: JSON.stringify({
+                  ipHash: r.target,
+                  durationSec: 0,
+                  reason: `신고 처리 (${reasonMap[r.reason] || r.reason})`,
+                }),
+              });
+              showToast("해당 IP를 영구 차단했습니다.");
+              loadOverview();
+            });
+            actionTd.appendChild(btn);
+          }
+          tbody.appendChild(tr);
+        });
+        el.reportsPanel.innerHTML = "";
+        el.reportsPanel.appendChild(table);
+      }
+
+      function renderBans() {
+        const bans = state.data.bans || [];
+        if (!bans.length) {
+          el.bansPanel.innerHTML = '<div class="empty">현재 차단된 IP가 없습니다.</div>';
+          return;
+        }
+        const table = document.createElement("table");
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th>IP 해시</th>
+              <th>구분</th>
+              <th>사유</th>
+              <th>차단 시각</th>
+              <th>관리</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        `;
+        const tbody = table.querySelector("tbody");
+        bans.forEach((b) => {
+          const tr = document.createElement("tr");
+          const kind = b.permanent
+            ? "영구 차단"
+            : `임시 (${Math.max(1, Math.ceil((b.remainingSec || 0) / 60))}분 남음)`;
+          tr.innerHTML = `
+            <td><code>${escapeHtml(b.ipHash)}</code></td>
+            <td><span class="badge-ban">${escapeHtml(kind)}</span></td>
+            <td>${escapeHtml(b.reason || "-")}</td>
+            <td>${escapeHtml(fmtTime(b.createdAt))}</td>
+            <td></td>
+          `;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn sm";
+          btn.textContent = "차단 해제";
+          btn.addEventListener("click", async () => {
+            await api("/admin/api/unban", {
+              method: "POST",
+              body: JSON.stringify({ ipHash: b.ipHash }),
+            });
+            showToast("차단을 해제했습니다.");
+            loadOverview();
+          });
+          tr.lastElementChild.appendChild(btn);
+          tbody.appendChild(tr);
+        });
+        el.bansPanel.innerHTML = "";
+        el.bansPanel.appendChild(table);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // 이벤트
+      el.loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        el.loginError.classList.add("hidden");
+        const res = await fetch("/admin/api/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: el.passwordInput.value }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          el.loginError.textContent = data.error || "로그인에 실패했습니다.";
+          el.loginError.classList.remove("hidden");
+          return;
+        }
+        el.passwordInput.value = "";
+        loadOverview();
+      });
+
+      el.logoutBtn.addEventListener("click", async () => {
+        await fetch("/admin/api/logout", { method: "POST", credentials: "same-origin" });
+        showLogin();
+      });
+
+      el.refreshBtn.addEventListener("click", loadOverview);
+
+      el.reportedOnlyCheckbox.addEventListener("change", () => {
+        state.reportedOnly = el.reportedOnlyCheckbox.checked;
+        renderPhotos();
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach((b) =>
+            b.classList.toggle("active", b === btn)
+          );
+          el.tabPhotos.classList.toggle("hidden", state.activeTab !== "photos");
+          el.tabReports.classList.toggle("hidden", state.activeTab !== "reports");
+          el.tabBans.classList.toggle("hidden", state.activeTab !== "bans");
+          el.photoFilterWrap.classList.toggle("hidden", state.activeTab !== "photos");
+        });
+      });
+
+      loadOverview();
+    })();
+  </script>
+</body>
+</html>
