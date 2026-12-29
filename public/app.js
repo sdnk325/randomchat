@@ -483,6 +483,11 @@
     } else if (state.mode === "ended") {
       el.partnerStatus.textContent = dict.statusEnded;
     }
+
+    // 쿠팡 파트너스 배너는 한국어(KR) 화면에서만 표시
+    document.querySelectorAll(".coupang-ad-slot").forEach((slot) => {
+      slot.classList.toggle("hidden", state.lang !== "ko");
+    });
   }
 
   function applyMatchPrefUI() {
@@ -1208,12 +1213,41 @@
       sendChatMessage();
     });
 
+    // 한글/일본어 IME 조합 중 Enter 한 번으로 깔끔하게 전송 (중복 전송·줄바꿈 씹힘 방지)
+    let pendingEnterSend = false;
+    let lastCompositionSendAt = 0;
+
+    el.messageInput.addEventListener("compositionupdate", () => {
+      syncComposerState();
+    });
+
+    el.messageInput.addEventListener("compositionend", () => {
+      syncComposerState();
+      if (pendingEnterSend) {
+        pendingEnterSend = false;
+        lastCompositionSendAt = performance.now();
+        setTimeout(() => sendChatMessage(), 0);
+      }
+    });
+
     el.messageInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
-        if (e.isComposing || e.keyCode === 229) return;
+        if (performance.now() - lastCompositionSendAt < 80) {
+          e.preventDefault();
+          return;
+        }
+        if (e.isComposing || e.keyCode === 229) {
+          pendingEnterSend = true;
+          setTimeout(() => { pendingEnterSend = false; }, 200);
+          return;
+        }
         e.preventDefault();
         sendChatMessage();
       }
+    });
+
+    el.messageInput.addEventListener("keyup", () => {
+      syncComposerState();
     });
 
     el.messageInput.addEventListener("input", () => {
