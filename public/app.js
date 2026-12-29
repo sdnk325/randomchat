@@ -1356,16 +1356,31 @@
 
   function pickRecorderMimeType() {
     if (typeof MediaRecorder === "undefined") return "";
+    // audio/mp4를 최우선으로 사용해야 Chrome ↔ Safari/iPhone 간 상호 재생이 보장됨
     const candidates = [
+      "audio/mp4",
+      "audio/mp4;codecs=mp4a.40.2",
       "audio/webm;codecs=opus",
       "audio/webm",
-      "audio/mp4",
       "audio/ogg;codecs=opus",
     ];
     for (const mime of candidates) {
-      if (MediaRecorder.isTypeSupported(mime)) return mime;
+      try {
+        if (MediaRecorder.isTypeSupported(mime)) return mime;
+      } catch {
+        // ignore
+      }
     }
     return "";
+  }
+
+  function normalizeAudioMime(rawMime) {
+    const lower = String(rawMime || "").toLowerCase();
+    if (lower.includes("mp4") || lower.includes("m4a") || lower.includes("aac")) return "audio/mp4";
+    if (lower.includes("ogg")) return "audio/ogg";
+    if (lower.includes("wav")) return "audio/wav";
+    if (lower.includes("mpeg") || lower.includes("mp3")) return "audio/mpeg";
+    return "audio/webm";
   }
 
   async function startVoiceRecording() {
@@ -1393,13 +1408,15 @@
     const mimeType = pickRecorderMimeType();
     let recorder;
     try {
-      recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48000 })
-        : new MediaRecorder(stream);
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     } catch {
-      stream.getTracks().forEach((tr) => tr.stop());
-      showToast(dict.toastMicUnsupported);
-      return;
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch {
+        stream.getTracks().forEach((tr) => tr.stop());
+        showToast(dict.toastMicUnsupported);
+        return;
+      }
     }
 
     state.recording = true;
@@ -1468,19 +1485,26 @@
       const cancelled = state.recordCancelFlag;
       const elapsedSec = (Date.now() - state.recordStartTs) / 1000;
       const chunks = state.recordChunks.slice();
-      const finalMime = recorder.mimeType || mimeType || "audio/webm";
+      const rawMime = recorder.mimeType || mimeType || (chunks[0] && chunks[0].type) || "audio/mp4";
+      const cleanMime = normalizeAudioMime(rawMime);
 
       cleanupRecordingResources();
 
       if (cancelled || state.mode !== "chatting") return;
-      if (elapsedSec < 0.5 || !chunks.length) {
+      if (elapsedSec < 0.4 || !chunks.length) {
         showToast(t().toastVoiceTooShort);
         return;
       }
 
       try {
-        const blob = new Blob(chunks, { type: finalMime });
-        const dataUrl = await readFileAsDataURL(blob);
+        const blob = new Blob(chunks, { type: cleanMime });
+        const rawDataUrl = await readFileAsDataURL(blob);
+        // 공백/따옴표/코덱 문자열을 제거한 순수 data:audio/<type>;base64,... 로 정규화
+        const commaIdx = rawDataUrl.indexOf(",");
+        if (commaIdx < 0) throw new Error("bad data url");
+        const b64 = rawDataUrl.slice(commaIdx + 1).replace(/\s+/g, "");
+        const dataUrl = `data:${cleanMime};base64,${b64}`;
+
         sendWS({
           type: "chat",
           text: "",
@@ -1492,7 +1516,8 @@
       }
     });
 
-    recorder.start(250);
+    // timeslice 없이 start() 호출해야 Safari MP4 녹음이 깨지지 않음
+    recorder.start();
   }
 
   function stopVoiceRecording(cancel) {
@@ -1553,12 +1578,29 @@
     }
   }
 
+  function dataUrlToBlobUrl(dataUrl) {
+    try {
+      const [meta, b64] = dataUrl.split(",");
+      const mimeMatch = meta.match(/^data:([^;]+);base64$/);
+      const mime = mimeMatch ? mimeMatch[1] : "audio/mp4";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    } catch {
+      return dataUrl;
+    }
+  }
+
   function createVoicePlayer(audioSrc, durationSec, seedStr) {
     const wrap = document.createElement("div");
     wrap.className = "voice-player";
 
-    const audio = new Audio(audioSrc);
+    const playSrc = audioSrc.startsWith("data:") ? dataUrlToBlobUrl(audioSrc) : audioSrc;
+    const audio = new Audio();
     audio.preload = "metadata";
+    audio.playsInline = true;
+    audio.src = playSrc;
 
     const playBtn = document.createElement("button");
     playBtn.type = "button";
