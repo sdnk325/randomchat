@@ -695,11 +695,12 @@
     el.messagesList.innerHTML = "";
     clearPendingImage();
     el.messageInput.value = "";
-    autoResizeTextarea();
+    el.messageInput.style.height = "";
     syncComposerState();
 
     appendSystemMessage(dict.matchedNotice(partnerNick));
     setView("chatting");
+    autoResizeTextarea();
     playChime("match");
 
     setTimeout(() => el.messageInput.focus(), 60);
@@ -1207,21 +1208,33 @@
       showToast(state.blurImages ? t().toastBlurOn : t().toastBlurOff);
     });
 
+    // 입력 박스 어디를 눌러도 텍스트 입력창 포커스
+    const inputPill = el.messageInput.parentElement;
+    if (inputPill) {
+      inputPill.addEventListener("click", () => el.messageInput.focus());
+    }
+
     // 메시지 전송
     el.composerForm.addEventListener("submit", (e) => {
       e.preventDefault();
       sendChatMessage();
     });
 
-    // 한글/일본어 IME 조합 중 Enter 한 번으로 깔끔하게 전송 (중복 전송·줄바꿈 씹힘 방지)
+    // Chrome / Safari / 모바일 한글·일본어 IME Enter 완벽 대응
+    let isComposing = false;
     let pendingEnterSend = false;
     let lastCompositionSendAt = 0;
+
+    el.messageInput.addEventListener("compositionstart", () => {
+      isComposing = true;
+    });
 
     el.messageInput.addEventListener("compositionupdate", () => {
       syncComposerState();
     });
 
     el.messageInput.addEventListener("compositionend", () => {
+      isComposing = false;
       syncComposerState();
       if (pendingEnterSend) {
         pendingEnterSend = false;
@@ -1236,7 +1249,8 @@
           e.preventDefault();
           return;
         }
-        if (e.isComposing || e.keyCode === 229) {
+        // Safari는 compositionend 직후 keyCode=229를 보내므로 keyCode 대신 실제 isComposing만 확인
+        if (e.isComposing || isComposing) {
           pendingEnterSend = true;
           setTimeout(() => { pendingEnterSend = false; }, 200);
           return;
@@ -1678,12 +1692,15 @@
   function syncComposerState() {
     const hasContent =
       el.messageInput.value.trim().length > 0 || Boolean(state.pendingImageDataUrl);
-    el.sendBtn.disabled = !hasContent;
+    el.sendBtn.classList.toggle("inactive", !hasContent);
   }
 
   function autoResizeTextarea() {
-    el.messageInput.style.height = "auto";
-    el.messageInput.style.height = `${Math.min(el.messageInput.scrollHeight, 120)}px`;
+    el.messageInput.style.height = "";
+    const sh = el.messageInput.scrollHeight;
+    if (sh > 0) {
+      el.messageInput.style.height = `${Math.max(40, Math.min(sh, 120))}px`;
+    }
   }
 
   function scrollToBottom() {
